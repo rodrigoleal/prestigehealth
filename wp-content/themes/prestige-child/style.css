@@ -1351,6 +1351,79 @@ div.woocommerce-message,
     color: #22C55E !important;
 }
 
+/* ==========================================================================
+ * Apresentação Elegante de Kits / Smart Bundles no Carrinho e Checkout (Opção 1)
+ * ========================================================================== */
+.woocommerce-cart-form dl.variation,
+.woocommerce-checkout dl.variation {
+    margin: 10px 0 6px 0 !important;
+    padding: 10px 14px !important;
+    background: #F8FAFC !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 8px !important;
+    display: block !important;
+    max-width: 100% !important;
+}
+
+.woocommerce-cart-form dl.variation dt,
+.woocommerce-checkout dl.variation dt {
+    font-size: 11px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    color: #64748B !important;
+    font-weight: 700 !important;
+    margin-bottom: 6px !important;
+    float: none !important;
+    display: block !important;
+}
+
+.woocommerce-cart-form dl.variation dd,
+.woocommerce-checkout dl.variation dd {
+    margin: 0 !important;
+    float: none !important;
+    display: block !important;
+}
+
+.woocommerce-cart-form dl.variation ul,
+.woocommerce-checkout dl.variation ul {
+    list-style: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.woocommerce-cart-form dl.variation ul li,
+.woocommerce-checkout dl.variation ul li {
+    font-size: 13px !important;
+    color: #1E293B !important;
+    margin-bottom: 5px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+}
+
+.woocommerce-cart-form dl.variation ul li:last-child,
+.woocommerce-checkout dl.variation ul li:last-child {
+    margin-bottom: 0 !important;
+}
+
+.woocommerce-cart-form dl.variation ul li::before,
+.woocommerce-checkout dl.variation ul li::before {
+    content: "✓" !important;
+    color: #10B981 !important;
+    font-weight: 800 !important;
+    font-size: 12px !important;
+    background: #E8FDF3 !important;
+    width: 18px !important;
+    height: 18px !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+}
+
 
 
 

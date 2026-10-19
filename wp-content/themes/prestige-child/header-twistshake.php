@@ -405,6 +405,9 @@ td.woocommerce-orders-table__cell-order-actions a:hover::after {
 						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
 					</button>
 					<input type="hidden" name="post_type" value="product" />
+					<?php if ( strpos( $_SERVER['HTTP_HOST'] ?? '', 'twistshake' ) === false ) : ?>
+					<input type="hidden" name="store" value="twistshake" />
+					<?php endif; ?>
 				</form>
 			</div>
 

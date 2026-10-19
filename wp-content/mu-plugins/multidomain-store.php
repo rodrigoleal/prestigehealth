@@ -335,6 +335,10 @@ function custom_multidomain_is_twistshake() {
     // 2. Parâmetro explícito na URL (?store=twistshake ou ?store=prestige)
     if ( isset( $_GET['store'] ) ) {
         if ( $_GET['store'] === 'twistshake' ) {
+            if ( ! headers_sent() ) {
+                @setcookie( 'store', 'twistshake', time() + 86400 * 30, '/' );
+                $_COOKIE['store'] = 'twistshake';
+            }
             $is_ts = true;
             return true;
         } elseif ( $_GET['store'] === 'prestige' ) {
@@ -695,6 +699,7 @@ function custom_display_product_color_group_swatches() {
  */
 add_filter( 'wp_get_attachment_url', 'custom_local_image_fallback_to_prod', 20, 2 );
 add_filter( 'wp_get_attachment_image_src', 'custom_local_image_src_fallback_to_prod', 20, 4 );
+add_filter( 'wp_calculate_image_srcset', 'custom_local_image_srcset_fallback_to_prod', 20, 5 );
 
 function custom_local_image_fallback_to_prod( $url, $post_id ) {
     if ( empty( $url ) ) {
@@ -724,6 +729,23 @@ function custom_local_image_src_fallback_to_prod( $image, $attachment_id, $size,
         }
     }
     return $image;
+}
+
+function custom_local_image_srcset_fallback_to_prod( $sources, $size_array, $image_src, $image_meta, $attachment_id ) {
+    if ( ! is_array( $sources ) || empty( $sources ) ) {
+        return $sources;
+    }
+    $uploads = wp_upload_dir();
+    foreach ( $sources as &$source ) {
+        if ( ! empty( $source['url'] ) && false !== strpos( $source['url'], $uploads['baseurl'] ) ) {
+            $relative   = str_replace( $uploads['baseurl'], '', $source['url'] );
+            $local_path = $uploads['basedir'] . $relative;
+            if ( ! file_exists( $local_path ) ) {
+                $source['url'] = 'https://loja.prestigehealth.pt/wp-content/uploads' . $relative;
+            }
+        }
+    }
+    return $sources;
 }
 
 /**
@@ -889,6 +911,11 @@ function custom_multidomain_filter_terms_clauses( $clauses, $taxonomies, $args )
         return $clauses;
     }
     
+    // Never filter when querying terms for specific objects (e.g. wp_get_object_terms for a product post)
+    if ( ! empty( $args['object_ids'] ) ) {
+        return $clauses;
+    }
+    
     // Only filter if product_cat is in the queried taxonomies
     if ( ! in_array( 'product_cat', (array) $taxonomies, true ) ) {
         return $clauses;
@@ -928,11 +955,11 @@ function custom_multidomain_filter_terms_clauses( $clauses, $taxonomies, $args )
     $id_list = implode( ',', array_map( 'intval', $twistshake_term_ids ) );
     
     if ( $is_twistshake ) {
-        // Twistshake store: include ONLY Twistshake category and its children
-        $clauses['where'] .= " AND t.term_id IN ($id_list)";
+        // Twistshake store: include ONLY Twistshake category and its children for product_cat
+        $clauses['where'] .= " AND ( tt.taxonomy != 'product_cat' OR t.term_id IN ($id_list) )";
     } elseif ( defined( 'CUSTOM_HIDE_TWISTSHAKE_ON_PRESTIGE' ) && CUSTOM_HIDE_TWISTSHAKE_ON_PRESTIGE ) {
         // Prestige store: EXCLUDE Twistshake category and its children only if constant is true
-        $clauses['where'] .= " AND t.term_id NOT IN ($id_list)";
+        $clauses['where'] .= " AND ( tt.taxonomy != 'product_cat' OR t.term_id NOT IN ($id_list) )";
     }
     
     return $clauses;
@@ -1021,6 +1048,34 @@ function ts_get_term_link_safe( $slug, $taxonomy = 'product_cat' ) {
     }
     
     return '#';
+}
+
+/**
+ * Apresentação Elegante de Kits / Smart Bundles no Carrinho e Checkout (Opção 1):
+ * Agrupa o kit numa única linha limpa e lista os produtos incluídos em baixo.
+ */
+add_filter( 'option_woosb_settings', 'custom_filter_woosb_settings', 20, 1 );
+function custom_filter_woosb_settings( $settings ) {
+    if ( ! is_array( $settings ) ) {
+        $settings = array();
+    }
+    $settings['hide_bundled'] = 'yes_list';
+    $settings['hide_bundled_mini_cart'] = 'yes';
+    $settings['hide_bundle_name'] = 'yes';
+    $settings['localization_bundled_products'] = 'Artigos incluídos no Kit:';
+    return $settings;
+}
+
+add_filter( 'woocommerce_get_item_data', 'custom_format_woosb_cart_item_data', 20, 2 );
+function custom_format_woosb_cart_item_data( $item_data, $cart_item ) {
+    if ( ! empty( $item_data ) && is_array( $item_data ) ) {
+        foreach ( $item_data as $k => $data ) {
+            if ( isset( $data['key'] ) && ( stripos( $data['key'], 'bundled' ) !== false || stripos( $data['key'], 'produtos' ) !== false ) ) {
+                $item_data[$k]['key'] = 'Artigos incluídos no Kit:';
+            }
+        }
+    }
+    return $item_data;
 }
 
 /**
