@@ -1079,6 +1079,90 @@ function custom_format_woosb_cart_item_data( $item_data, $cart_item ) {
 }
 
 /**
+ * Tradução e Localização para Português dos Kits / Smart Bundles (woosb)
+ * Garante que os botões na listagem ("Adicionar" / "Ver opções"), na página do produto,
+ * e os textos do Kit fiquem sempre em Português em ambas as lojas (Prestige e Twistshake).
+ */
+add_filter( 'option_woosb_localization', 'custom_filter_woosb_localization', 20, 1 );
+function custom_filter_woosb_localization( $loc ) {
+    if ( ! is_array( $loc ) ) {
+        $loc = array();
+    }
+    $defaults = array(
+        'button_add'          => 'Adicionar',
+        'button_single'       => 'Adicionar',
+        'button_select'       => 'Ver opções',
+        'button_read'         => 'Ler mais',
+        'total'               => 'Preço do Kit:',
+        'selected'            => 'Selecionado:',
+        'saved'               => '(poupa [d])',
+        'choose'              => 'Escolha %s',
+        'clear'               => 'Limpar',
+        'bundles'             => 'Kits',
+        'bundled_products'    => 'Artigos incluídos no Kit:',
+        'bundled_products_s'  => 'Artigos incluídos no Kit: %s',
+        'bundled_in_s'        => 'Incluído no Kit: %s',
+    );
+    foreach ( $defaults as $k => $v ) {
+        if ( empty( $loc[ $k ] ) ) {
+            $loc[ $k ] = $v;
+        }
+    }
+    return $loc;
+}
+
+add_filter( 'woosb_localization_button_add', function() { return 'Adicionar'; } );
+add_filter( 'woosb_localization_button_single', function() { return 'Adicionar'; } );
+add_filter( 'woosb_localization_button_select', function() { return 'Ver opções'; } );
+add_filter( 'woosb_localization_button_read', function() { return 'Ler mais'; } );
+
+add_filter( 'woocommerce_product_add_to_cart_text', 'custom_translate_bundle_add_to_cart_text', 100, 2 );
+add_filter( 'woosb_product_add_to_cart_text', 'custom_translate_bundle_add_to_cart_text', 100, 2 );
+function custom_translate_bundle_add_to_cart_text( $text, $product ) {
+    if ( is_a( $product, 'WC_Product_Woosb' ) || ( is_object( $product ) && method_exists( $product, 'get_type' ) && $product->get_type() === 'woosb' ) ) {
+        if ( ! $product->is_in_stock() ) {
+            return __( 'Disponível brevemente', 'prestige-child' );
+        }
+        if ( method_exists( $product, 'has_variables' ) && method_exists( $product, 'has_optional' ) && ( $product->has_variables() || $product->has_optional() ) ) {
+            return 'Ver opções';
+        }
+        return 'Adicionar';
+    }
+    if ( strcasecmp( trim( (string) $text ), 'add to cart' ) === 0 ) {
+        return 'Adicionar';
+    }
+    return $text;
+}
+
+add_filter( 'woocommerce_product_single_add_to_cart_text', 'custom_translate_bundle_single_add_to_cart_text', 100, 2 );
+add_filter( 'woosb_product_single_add_to_cart_text', 'custom_translate_bundle_single_add_to_cart_text', 100, 2 );
+function custom_translate_bundle_single_add_to_cart_text( $text, $product ) {
+    if ( strcasecmp( trim( (string) $text ), 'add to cart' ) === 0 ) {
+        return 'Adicionar';
+    }
+    return $text;
+}
+
+add_filter( 'gettext', 'custom_translate_woosb_gettext', 20, 3 );
+function custom_translate_woosb_gettext( $translation, $text, $domain ) {
+    if ( $domain === 'woo-product-bundle' ) {
+        switch ( $text ) {
+            case 'Add to cart':
+                return 'Adicionar';
+            case 'Select options':
+                return 'Ver opções';
+            case 'Read more':
+                return 'Ler mais';
+            case 'Bundled products':
+                return 'Artigos incluídos no Kit';
+            case 'Bundle price:':
+                return 'Preço do Kit:';
+        }
+    }
+    return $translation;
+}
+
+/**
  * Update Twistshake cart count dynamically via AJAX.
  */
 add_filter( 'woocommerce_add_to_cart_fragments', 'custom_multidomain_cart_link_fragment', 10, 1 );
