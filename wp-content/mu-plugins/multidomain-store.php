@@ -532,6 +532,9 @@ function custom_multidomain_pre_get_posts( $q ) {
 add_filter( 'woocommerce_page_title', 'custom_multidomain_woocommerce_page_title' );
 function custom_multidomain_woocommerce_page_title( $title ) {
     if ( isset( $_GET['on_sale'] ) && '1' === (string) $_GET['on_sale'] ) {
+        if ( function_exists( 'custom_is_black_friday_campaign_active' ) && custom_is_black_friday_campaign_active() ) {
+            return custom_get_campaign_menu_label();
+        }
         return 'Promoções';
     }
     if ( isset( $_GET['is_new'] ) && '1' === (string) $_GET['is_new'] ) {
@@ -2068,6 +2071,355 @@ function custom_multidomain_get_default_banners() {
             'bg'       => 'linear-gradient(135deg, #F3E8FF 0%, #E6D5FF 100%)',
         ),
     );
+}
+
+/**
+ * ============================================================================
+ * MÓDULO DE CAMPANHA BLACK FRIDAY / SAZONAL (PRESTIGE HEALTH & TWISTSHAKE)
+ * ============================================================================
+ */
+
+/**
+ * Registar menu de administração para a Campanha Black Friday.
+ */
+add_action( 'admin_menu', 'custom_multidomain_register_campaign_admin_menu' );
+function custom_multidomain_register_campaign_admin_menu() {
+    add_submenu_page(
+        'woocommerce',
+        'Campanha Black Friday',
+        'Black Friday / Campanhas 🏷️',
+        'manage_options',
+        'custom-campaign-settings',
+        'custom_multidomain_render_campaign_settings_page'
+    );
+}
+
+/**
+ * Verifica se a campanha está ativa (agendada pelo período ou forçada ativa).
+ */
+function custom_is_black_friday_campaign_active() {
+    $status = get_option( 'custom_campaign_status', 'disabled' );
+    if ( 'always_active' === $status ) {
+        return true;
+    }
+    if ( 'scheduled' === $status ) {
+        $start_str = get_option( 'custom_campaign_start_date', '' );
+        $end_str   = get_option( 'custom_campaign_end_date', '' );
+        if ( empty( $start_str ) || empty( $end_str ) ) {
+            return false;
+        }
+        $tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'Europe/Lisbon' );
+        try {
+            $now   = new DateTimeImmutable( 'now', $tz );
+            $start = new DateTimeImmutable( $start_str, $tz );
+            $end   = new DateTimeImmutable( $end_str, $tz );
+            return ( $now >= $start && $now <= $end );
+        } catch ( Exception $e ) {
+            return false;
+        }
+    }
+    return false;
+}
+
+/**
+ * Retorna o rótulo do menu para a seção de promoções.
+ */
+function custom_get_campaign_menu_label() {
+    if ( custom_is_black_friday_campaign_active() ) {
+        $label = get_option( 'custom_campaign_menu_text', 'BLACK FRIDAY' );
+        return ! empty( trim( $label ) ) ? trim( $label ) : 'BLACK FRIDAY';
+    }
+    return 'Promoções';
+}
+
+/**
+ * Retorna o texto do selo (badge) de promoção nos produtos.
+ */
+function custom_get_campaign_badge_text() {
+    if ( custom_is_black_friday_campaign_active() ) {
+        $badge = get_option( 'custom_campaign_badge_text', 'BLACK FRIDAY!' );
+        return ! empty( trim( $badge ) ) ? trim( $badge ) : 'BLACK FRIDAY!';
+    }
+    return 'Promoção!';
+}
+
+/**
+ * Filtro no selo de promoção dos produtos WooCommerce.
+ */
+add_filter( 'woocommerce_sale_flash', 'custom_filter_campaign_sale_flash', 99, 3 );
+function custom_filter_campaign_sale_flash( $html, $post, $product ) {
+    if ( custom_is_black_friday_campaign_active() ) {
+        $badge_text  = custom_get_campaign_badge_text();
+        $style       = get_option( 'custom_campaign_badge_style', 'black_friday' );
+        $extra_class = ( 'black_friday' === $style ) ? ' custom-campaign-badge custom-bf-badge' : ' custom-campaign-badge';
+        return '<span class="onsale' . esc_attr( $extra_class ) . '">' . esc_html( $badge_text ) . '</span>';
+    }
+    return $html;
+}
+
+/**
+ * Filtros nos menus nativos do WordPress (Prestige Health).
+ */
+add_filter( 'wp_get_nav_menu_items', 'custom_filter_campaign_menu_items_title', 20, 3 );
+function custom_filter_campaign_menu_items_title( $items, $menu, $args ) {
+    if ( is_admin() || empty( $items ) || ! is_array( $items ) ) {
+        return $items;
+    }
+    if ( custom_is_black_friday_campaign_active() ) {
+        $label = custom_get_campaign_menu_label();
+        foreach ( $items as $item ) {
+            $title = mb_strtolower( trim( strip_tags( $item->title ?? '' ) ), 'UTF-8' );
+            if ( in_array( $title, array( 'promoções', 'promocoes', 'promoção', 'promocao' ), true ) ||
+                 ( ! empty( $item->url ) && ( strpos( $item->url, 'on_sale=1' ) !== false || strpos( $item->url, 'promo' ) !== false ) ) ) {
+                $item->title = $label;
+            }
+        }
+    }
+    return $items;
+}
+
+add_filter( 'nav_menu_item_title', 'custom_filter_campaign_nav_menu_title', 20, 4 );
+function custom_filter_campaign_nav_menu_title( $title, $menu_item, $args, $depth ) {
+    if ( is_admin() ) {
+        return $title;
+    }
+    if ( custom_is_black_friday_campaign_active() ) {
+        $clean = mb_strtolower( trim( strip_tags( $title ) ), 'UTF-8' );
+        if ( in_array( $clean, array( 'promoções', 'promocoes', 'promoção', 'promocao' ), true ) ||
+             ( isset( $menu_item->url ) && ( strpos( $menu_item->url, 'on_sale=1' ) !== false || strpos( $menu_item->url, 'promo' ) !== false ) ) ) {
+            return custom_get_campaign_menu_label();
+        }
+    }
+    return $title;
+}
+
+/**
+ * Injeção de estilos da Campanha Black Friday no frontend.
+ */
+add_action( 'wp_head', 'custom_campaign_black_friday_styles', 999 );
+function custom_campaign_black_friday_styles() {
+    if ( custom_is_black_friday_campaign_active() ) {
+        $style = get_option( 'custom_campaign_badge_style', 'black_friday' );
+        ?>
+<style id="custom-campaign-black-friday-css">
+<?php if ( 'black_friday' === $style ) : ?>
+/* Selo Black Friday nos produtos (grelha e página individual) */
+.onsale.custom-bf-badge,
+span.onsale.custom-bf-badge,
+body.twistshake-theme span.onsale.custom-bf-badge,
+ul.products li.product .onsale.custom-bf-badge {
+    background-color: #000000 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #000000 !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.05em !important;
+    text-shadow: none !important;
+    border-radius: 4px !important;
+    padding: 4px 10px !important;
+    display: inline-block !important;
+    line-height: 1.2 !important;
+}
+<?php endif; ?>
+
+/* Destaque visual no item do menu Twistshake */
+.ts-nav-menu li a.ts-promo-link.is-black-friday {
+    color: #FFFFFF !important;
+    background-color: #000000 !important;
+    font-weight: 800 !important;
+    border-radius: 4px !important;
+    padding: 6px 14px !important;
+    letter-spacing: 0.04em !important;
+    transition: all 0.2s ease !important;
+}
+.ts-nav-menu li a.ts-promo-link.is-black-friday:hover {
+    background-color: #222222 !important;
+    color: #FBBF24 !important;
+}
+</style>
+        <?php
+    }
+}
+
+/**
+ * Renderização da página de administração da Campanha Black Friday.
+ */
+function custom_multidomain_render_campaign_settings_page() {
+    if ( isset( $_POST['save_campaign_settings'] ) && check_admin_referer( 'custom_campaign_settings_action', 'custom_campaign_nonce' ) ) {
+        $status      = sanitize_key( $_POST['campaign_status'] ?? 'disabled' );
+        $start_date  = sanitize_text_field( $_POST['campaign_start_date'] ?? '' );
+        $end_date    = sanitize_text_field( $_POST['campaign_end_date'] ?? '' );
+        $badge_text  = sanitize_text_field( $_POST['campaign_badge_text'] ?? 'BLACK FRIDAY!' );
+        $menu_text   = sanitize_text_field( $_POST['campaign_menu_text'] ?? 'BLACK FRIDAY' );
+        $badge_style = sanitize_key( $_POST['campaign_badge_style'] ?? 'black_friday' );
+
+        update_option( 'custom_campaign_status', $status );
+        update_option( 'custom_campaign_start_date', $start_date );
+        update_option( 'custom_campaign_end_date', $end_date );
+        update_option( 'custom_campaign_badge_text', $badge_text );
+        update_option( 'custom_campaign_menu_text', $menu_text );
+        update_option( 'custom_campaign_badge_style', $badge_style );
+
+        echo '<div class="updated notice is-dismissible" style="margin: 20px 0; padding: 12px 15px; background: #e6f4ea; border-left: 4px solid #2f855a;"><p><strong>Configurações da Campanha guardadas com sucesso!</strong> As alterações aplicam-se a ambas as lojas (Prestige Health e Twistshake).</p></div>';
+    }
+
+    $status      = get_option( 'custom_campaign_status', 'disabled' );
+    $start_date  = get_option( 'custom_campaign_start_date', '' );
+    $end_date    = get_option( 'custom_campaign_end_date', '' );
+    $badge_text  = get_option( 'custom_campaign_badge_text', 'BLACK FRIDAY!' );
+    $menu_text   = get_option( 'custom_campaign_menu_text', 'BLACK FRIDAY' );
+    $badge_style = get_option( 'custom_campaign_badge_style', 'black_friday' );
+
+    $is_active   = custom_is_black_friday_campaign_active();
+    $tz          = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'Europe/Lisbon' );
+    $now_dt      = new DateTimeImmutable( 'now', $tz );
+    $now_formatted = $now_dt->format( 'd/m/Y H:i' );
+    ?>
+    <div class="wrap" style="max-width: 900px;">
+        <h1 style="display: flex; align-items: center; gap: 10px;">Gestão de Campanha Black Friday / Sazonal 🏷️</h1>
+        <p style="font-size: 14px; color: #555;">
+            Configure o período e os textos da campanha para alternar automaticamente os selos de <strong>PROMOÇÃO</strong> e o menu de <strong>PROMOÇÕES</strong> para <strong>BLACK FRIDAY</strong> em ambas as lojas (<strong>Prestige Health</strong> e <strong>Twistshake Portugal</strong>).
+        </p>
+
+        <!-- Cartão de Estado em Tempo Real -->
+        <?php if ( $is_active ) : ?>
+            <div style="background: #ECFDF5; border: 2px solid #10B981; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 24px;">🟢</span>
+                    <div>
+                        <strong style="color: #065F46; font-size: 16px;">CAMPANHA ATIVA AGORA NO SITE</strong>
+                        <p style="margin: 4px 0 0 0; color: #047857; font-size: 13px;">
+                            O site está atualmente a exibir o selo <strong><?php echo esc_html( $badge_text ); ?></strong> nos produtos e <strong><?php echo esc_html( $menu_text ); ?></strong> no menu e rodapé.
+                            (Hora atual da loja: <?php echo esc_html( $now_formatted ); ?>).
+                        </p>
+                    </div>
+                </div>
+            </div>
+        <?php elseif ( 'scheduled' === $status && ! empty( $start_date ) ) : ?>
+            <div style="background: #EFF6FF; border: 2px solid #3B82F6; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 24px;">🕒</span>
+                    <div>
+                        <strong style="color: #1E40AF; font-size: 16px;">CAMPANHA AGENDADA</strong>
+                        <p style="margin: 4px 0 0 0; color: #1D4ED8; font-size: 13px;">
+                            A campanha entrará em vigor automaticamente de <strong><?php echo esc_html( date_i18n( 'd/m/Y H:i', strtotime( $start_date ) ) ); ?></strong> até <strong><?php echo esc_html( date_i18n( 'd/m/Y H:i', strtotime( $end_date ) ) ); ?></strong>.
+                            (Hora atual da loja: <?php echo esc_html( $now_formatted ); ?>).
+                        </p>
+                    </div>
+                </div>
+            </div>
+        <?php else : ?>
+            <div style="background: #F3F4F6; border: 2px solid #9CA3AF; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 24px;">⚪</span>
+                    <div>
+                        <strong style="color: #374151; font-size: 16px;">CAMPANHA DESATIVADA</strong>
+                        <p style="margin: 4px 0 0 0; color: #4B5563; font-size: 13px;">
+                            O site está a exibir os textos normais padrão (<strong>PROMOÇÃO!</strong> nos produtos e <strong>PROMOÇÕES</strong> no menu).
+                            (Hora atual da loja: <?php echo esc_html( $now_formatted ); ?>).
+                        </p>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <form method="post" action="">
+            <?php wp_nonce_field( 'custom_campaign_settings_action', 'custom_campaign_nonce' ); ?>
+
+            <div class="card" style="padding: 20px; border-radius: 8px; margin-top: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                <h2 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #005492;">Modo de Funcionamento</h2>
+                
+                <table class="form-table">
+                    <tr>
+                        <th scope="row">Estado da Campanha</th>
+                        <td>
+                            <fieldset>
+                                <label style="display: block; margin-bottom: 10px; font-weight: 600;">
+                                    <input type="radio" name="campaign_status" value="disabled" <?php checked( $status, 'disabled' ); ?>>
+                                    ⚪ Desativado <span style="font-weight: normal; color: #666;">(Mantém sempre os textos padrão: "PROMOÇÃO!" e "PROMOÇÕES")</span>
+                                </label>
+                                <label style="display: block; margin-bottom: 10px; font-weight: 600;">
+                                    <input type="radio" name="campaign_status" value="scheduled" <?php checked( $status, 'scheduled' ); ?>>
+                                    🕒 Automático por Período de Datas <span style="font-weight: normal; color: #666;">(Ativa e desativa sozinho entre as datas de Início e Fim abaixo)</span>
+                                </label>
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">
+                                    <input type="radio" name="campaign_status" value="always_active" <?php checked( $status, 'always_active' ); ?>>
+                                    🟢 Forçar Sempre Ativo <span style="font-weight: normal; color: #666;">(Ativa imediatamente em ambas as lojas — ideal para testar agora)</span>
+                                </label>
+                            </fieldset>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="card" style="padding: 20px; border-radius: 8px; margin-top: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                <h2 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #005492;">Período da Campanha (Agendamento Automático)</h2>
+                <p class="description" style="margin-bottom: 15px;">
+                    Defina o intervalo em que a campanha deve estar ativa no site. Fora deste intervalo, o site regressa automaticamente aos textos padrão.
+                </p>
+
+                <table class="form-table">
+                    <tr>
+                        <th scope="row"><label for="campaign_start_date">Data e Hora de Início</label></th>
+                        <td>
+                            <input type="datetime-local" name="campaign_start_date" id="campaign_start_date" value="<?php echo esc_attr( $start_date ); ?>" style="padding: 6px 10px; font-size: 14px;">
+                            <p class="description">Momento exato em que o site muda para Black Friday.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="campaign_end_date">Data e Hora de Fim</label></th>
+                        <td>
+                            <input type="datetime-local" name="campaign_end_date" id="campaign_end_date" value="<?php echo esc_attr( $end_date ); ?>" style="padding: 6px 10px; font-size: 14px;">
+                            <p class="description">Momento exato em que a campanha termina e o site reverte para Promoções.</p>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="card" style="padding: 20px; border-radius: 8px; margin-top: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                <h2 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #005492;">Personalização de Textos e Estilo</h2>
+
+                <table class="form-table">
+                    <tr>
+                        <th scope="row"><label for="campaign_badge_text">Texto do Selo nos Produtos</label></th>
+                        <td>
+                            <input type="text" name="campaign_badge_text" id="campaign_badge_text" value="<?php echo esc_attr( $badge_text ); ?>" class="regular-text" required>
+                            <p class="description">Texto que substitui o "PROMOÇÃO!" nos produtos com desconto (ex: <code>BLACK FRIDAY!</code>, <code>CYBER MONDAY!</code>, <code>SALDOS!</code>).</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="campaign_menu_text">Texto do Menu de Navegação</label></th>
+                        <td>
+                            <input type="text" name="campaign_menu_text" id="campaign_menu_text" value="<?php echo esc_attr( $menu_text ); ?>" class="regular-text" required>
+                            <p class="description">Texto que substitui "PROMOÇÕES" no menu superior e no rodapé (ex: <code>BLACK FRIDAY</code>).</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Estilo Visual do Selo</th>
+                        <td>
+                            <fieldset>
+                                <label style="display: block; margin-bottom: 8px;">
+                                    <input type="radio" name="campaign_badge_style" value="black_friday" <?php checked( $badge_style, 'black_friday' ); ?>>
+                                    <strong>Black Friday Especial:</strong> Selo preto com texto branco em destaque e botão de menu destacado
+                                </label>
+                                <label style="display: block;">
+                                    <input type="radio" name="campaign_badge_style" value="standard" <?php checked( $badge_style, 'standard' ); ?>>
+                                    <strong>Estilo Padrão:</strong> Mantém a borda e fundo habituais, alterando somente o texto
+                                </label>
+                            </fieldset>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+            <p class="submit" style="margin-top: 25px;">
+                <button type="submit" name="save_campaign_settings" class="button button-primary button-hero" style="font-weight: 600;">
+                    💾 Guardar Configurações da Campanha
+                </button>
+            </p>
+        </form>
+    </div>
+    <?php
 }
 
 /**

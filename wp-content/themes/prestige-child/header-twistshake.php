@@ -443,7 +443,11 @@ td.woocommerce-orders-table__cell-order-actions a:hover::after {
 					<li><a href="<?php echo esc_url( ts_get_term_link_safe( 'banho' ) ); ?>">Banho</a></li>
 					<li><a href="<?php echo esc_url( ts_get_term_link_safe( 'acessorios' ) ); ?>">Acessórios</a></li>
 					<li><a href="<?php echo esc_url( home_url( '/shop/?store=twistshake&is_new=1' ) ); ?>">Novo</a></li>
-					<li><a href="<?php echo esc_url( home_url( '/shop/?store=twistshake&on_sale=1' ) ); ?>" class="ts-promo-link">Promoções</a></li>
+					<?php 
+					$ts_promo_label = function_exists( 'custom_get_campaign_menu_label' ) ? custom_get_campaign_menu_label() : 'Promoções'; 
+					$ts_promo_class = ( function_exists( 'custom_is_black_friday_campaign_active' ) && custom_is_black_friday_campaign_active() ) ? ' is-black-friday' : '';
+					?>
+					<li><a href="<?php echo esc_url( home_url( '/shop/?store=twistshake&on_sale=1' ) ); ?>" class="ts-promo-link<?php echo esc_attr( $ts_promo_class ); ?>"><?php echo esc_html( $ts_promo_label ); ?></a></li>
 				</ul>
 			</div>
 		</nav>

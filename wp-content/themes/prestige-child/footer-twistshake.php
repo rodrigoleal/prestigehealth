@@ -250,7 +250,8 @@
 					<li><a href="<?php echo esc_url( ts_get_term_link_safe( 'banho' ) ); ?>">Banho</a></li>
 					<li><a href="<?php echo esc_url( ts_get_term_link_safe( 'acessorios' ) ); ?>">Acessórios</a></li>
 					<li><a href="<?php echo esc_url( home_url( '/shop/?store=twistshake&is_new=1' ) ); ?>">Novo</a></li>
-					<li><a href="<?php echo esc_url( home_url( '/shop/?store=twistshake&on_sale=1' ) ); ?>">Promoções</a></li>
+					<?php $ts_footer_promo_label = function_exists( 'custom_get_campaign_menu_label' ) ? custom_get_campaign_menu_label() : 'Promoções'; ?>
+					<li><a href="<?php echo esc_url( home_url( '/shop/?store=twistshake&on_sale=1' ) ); ?>"><?php echo esc_html( $ts_footer_promo_label ); ?></a></li>
 				</ul>
 			</div>
 
