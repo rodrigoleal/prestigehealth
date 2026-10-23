@@ -20,4 +20,16 @@ docker-compose.override.yml
 # Backups and Migrations
 *.sql
 *.tar
+*.tar.gz
+*.zip
+*.log
 wp-content/ai1wm-backups/
+
+# Python & caches
+__pycache__/
+*.pyc
+
+# Local diagnostic scripts
+test_*.php
+check_*.php
+security_cleanup_prod.py
