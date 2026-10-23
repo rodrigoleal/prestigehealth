@@ -2080,6 +2080,19 @@ function custom_multidomain_get_default_banners() {
  */
 
 /**
+ * Retorna o fuso horário da loja (Lisboa por padrão).
+ */
+function custom_get_store_timezone() {
+    $tz_string = get_option( 'timezone_string' );
+    if ( ! empty( $tz_string ) ) {
+        try {
+            return new DateTimeZone( $tz_string );
+        } catch ( Exception $e ) {}
+    }
+    return new DateTimeZone( 'Europe/Lisbon' );
+}
+
+/**
  * Registar menu de administração para a Campanha Black Friday.
  */
 add_action( 'admin_menu', 'custom_multidomain_register_campaign_admin_menu' );
@@ -2108,7 +2121,7 @@ function custom_is_black_friday_campaign_active() {
         if ( empty( $start_str ) || empty( $end_str ) ) {
             return false;
         }
-        $tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'Europe/Lisbon' );
+        $tz = custom_get_store_timezone();
         try {
             $now   = new DateTimeImmutable( 'now', $tz );
             $start = new DateTimeImmutable( $start_str, $tz );
@@ -2271,8 +2284,8 @@ function custom_multidomain_render_campaign_settings_page() {
     $badge_style = get_option( 'custom_campaign_badge_style', 'black_friday' );
 
     $is_active   = custom_is_black_friday_campaign_active();
-    $tz          = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'Europe/Lisbon' );
-    $now_dt      = new DateTimeImmutable( 'now', $tz );
+    $tz            = custom_get_store_timezone();
+    $now_dt        = new DateTimeImmutable( 'now', $tz );
     $now_formatted = $now_dt->format( 'd/m/Y H:i' );
     ?>
     <div class="wrap" style="max-width: 900px;">
