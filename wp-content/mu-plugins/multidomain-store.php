@@ -2922,6 +2922,8 @@ function prestige_configure_smtp( $phpmailer ) {
     $phpmailer->SMTPAuth   = false;
     $phpmailer->SMTPSecure = '';
     $phpmailer->SMTPAutoTLS = false;
+    $phpmailer->Timeout    = 5;
+    $phpmailer->Timelimit  = 5;
 
 
     // Remetente padrão (respeitando loja ativa e overrides)
@@ -2962,6 +2964,30 @@ function prestige_smtp_from_name( $name ) {
         return 'Twistshake Portugal';
     }
     return 'Prestige Health';
+}
+
+/**
+ * Registo fiável de emails enviados (sucesso e falha) em sent-emails.log
+ */
+add_action( 'wp_mail_succeeded', 'prestige_log_mail_success' );
+function prestige_log_mail_success( $mail_data ) {
+    $to = is_array( $mail_data['to'] ) ? implode( ',', $mail_data['to'] ) : (string) $mail_data['to'];
+    $subject = $mail_data['subject'] ?? '';
+    $log_dir = WP_CONTENT_DIR . '/uploads';
+    if ( ! is_dir( $log_dir ) ) {
+        @mkdir( $log_dir, 0755, true );
+    }
+    @file_put_contents( $log_dir . '/sent-emails.log', "[" . date('Y-m-d H:i:s') . "] Direct send SUCCESS to: $to (Subject: $subject)\n", FILE_APPEND );
+}
+
+add_action( 'wp_mail_failed', 'prestige_log_mail_failure' );
+function prestige_log_mail_failure( $wp_error ) {
+    $msg = is_wp_error( $wp_error ) ? $wp_error->get_error_message() : 'Unknown error';
+    $log_dir = WP_CONTENT_DIR . '/uploads';
+    if ( ! is_dir( $log_dir ) ) {
+        @mkdir( $log_dir, 0755, true );
+    }
+    @file_put_contents( $log_dir . '/sent-emails.log', "[" . date('Y-m-d H:i:s') . "] Direct send FAILED: $msg\n", FILE_APPEND );
 }
 
 
