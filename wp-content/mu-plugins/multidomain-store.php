@@ -1467,9 +1467,41 @@ function custom_get_free_shipping_min_amount() {
 }
 
 /**
+ * Retorna o prazo de entrega configurado no painel (padrão: 24/48h)
+ */
+function custom_get_shipping_delivery_time() {
+    $saved = trim( (string) get_option( 'custom_shipping_delivery_time', '24/48h' ) );
+    return '' !== $saved ? $saved : '24/48h';
+}
+
+/**
+ * Retorna o texto de prazo de entrega para Prestige Health ou Twistshake
+ */
+function custom_get_shipping_delivery_text( $store = 'prestige' ) {
+    $delivery_time = custom_get_shipping_delivery_time();
+    $min_amount    = custom_get_free_shipping_min_amount();
+    $min_formatted = number_format( $min_amount, ( fmod( $min_amount, 1.0 ) !== 0.0 ? 2 : 0 ), ',', '' ) . '€';
+    $cost          = custom_get_standard_shipping_cost();
+    $cost_formatted = number_format( $cost, ( fmod( $cost, 1.0 ) !== 0.0 ? 2 : 0 ), ',', '' ) . '€';
+
+    if ( 'twistshake' === $store ) {
+        $template = get_option( 'custom_shipping_delivery_twistshake', 'Entrega em {delivery_time}' );
+    } else {
+        $template = get_option( 'custom_shipping_delivery_prestige', 'Entregas em {delivery_time}' );
+    }
+
+    return str_replace(
+        array( '{delivery_time}', '{min_amount}', '{shipping_cost}' ),
+        array( $delivery_time, $min_formatted, $cost_formatted ),
+        $template
+    );
+}
+
+/**
  * Retorna o texto promocional de envio para o topo do site (Prestige Health ou Twistshake)
  */
 function custom_get_shipping_promo_text( $store = 'prestige' ) {
+    $delivery_time = custom_get_shipping_delivery_time();
     $min_amount = custom_get_free_shipping_min_amount();
     $min_formatted = number_format( $min_amount, ( fmod( $min_amount, 1.0 ) !== 0.0 ? 2 : 0 ), ',', '' ) . '€';
     $cost = custom_get_standard_shipping_cost();
@@ -1481,20 +1513,21 @@ function custom_get_shipping_promo_text( $store = 'prestige' ) {
         $template = get_option( 'custom_shipping_promo_prestige', 'Portes grátis para compras superiores a {min_amount} em Portugal Continental.' );
     }
 
-    return str_replace( array( '{min_amount}', '{shipping_cost}' ), array( $min_formatted, $cost_formatted ), $template );
+    return str_replace( array( '{min_amount}', '{shipping_cost}', '{delivery_time}' ), array( $min_formatted, $cost_formatted, $delivery_time ), $template );
 }
 
 /**
  * Retorna o texto do selo de portes grátis no rodapé da Twistshake
  */
 function custom_get_shipping_footer_twistshake_text() {
+    $delivery_time = custom_get_shipping_delivery_time();
     $min_amount = custom_get_free_shipping_min_amount();
     $min_formatted = number_format( $min_amount, ( fmod( $min_amount, 1.0 ) !== 0.0 ? 2 : 0 ), ',', '' ) . '€';
     $cost = custom_get_standard_shipping_cost();
     $cost_formatted = number_format( $cost, ( fmod( $cost, 1.0 ) !== 0.0 ? 2 : 0 ), ',', '' ) . '€';
 
     $template = get_option( 'custom_shipping_footer_twistshake', 'Em compras superiores a {min_amount} (PT Continental)' );
-    return str_replace( array( '{min_amount}', '{shipping_cost}' ), array( $min_formatted, $cost_formatted ), $template );
+    return str_replace( array( '{min_amount}', '{shipping_cost}', '{delivery_time}' ), array( $min_formatted, $cost_formatted, $delivery_time ), $template );
 }
 
 /**
@@ -1667,17 +1700,23 @@ function custom_multidomain_register_shipping_admin_menu() {
  */
 function custom_multidomain_render_shipping_settings_page() {
     if ( isset( $_POST['save_shipping_settings'] ) && check_admin_referer( 'custom_shipping_settings_action', 'custom_shipping_nonce' ) ) {
-        $cost           = isset( $_POST['shipping_standard_cost'] ) ? (float) str_replace( ',', '.', sanitize_text_field( $_POST['shipping_standard_cost'] ) ) : 6.00;
-        $free_threshold = isset( $_POST['shipping_free_threshold'] ) ? (float) str_replace( ',', '.', sanitize_text_field( $_POST['shipping_free_threshold'] ) ) : 100.00;
-        $promo_prestige = isset( $_POST['shipping_promo_prestige'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_promo_prestige'] ) ) : '';
-        $promo_twist    = isset( $_POST['shipping_promo_twistshake'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_promo_twistshake'] ) ) : '';
-        $footer_twist   = isset( $_POST['shipping_footer_twistshake'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_footer_twistshake'] ) ) : '';
+        $cost              = isset( $_POST['shipping_standard_cost'] ) ? (float) str_replace( ',', '.', sanitize_text_field( $_POST['shipping_standard_cost'] ) ) : 6.00;
+        $free_threshold    = isset( $_POST['shipping_free_threshold'] ) ? (float) str_replace( ',', '.', sanitize_text_field( $_POST['shipping_free_threshold'] ) ) : 100.00;
+        $delivery_time     = isset( $_POST['shipping_delivery_time'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_delivery_time'] ) ) : '24/48h';
+        $promo_prestige    = isset( $_POST['shipping_promo_prestige'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_promo_prestige'] ) ) : '';
+        $promo_twist       = isset( $_POST['shipping_promo_twistshake'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_promo_twistshake'] ) ) : '';
+        $footer_twist      = isset( $_POST['shipping_footer_twistshake'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_footer_twistshake'] ) ) : '';
+        $delivery_prestige = isset( $_POST['shipping_delivery_prestige'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_delivery_prestige'] ) ) : 'Entregas em {delivery_time}';
+        $delivery_twist    = isset( $_POST['shipping_delivery_twistshake'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_delivery_twistshake'] ) ) : 'Entrega em {delivery_time}';
 
         update_option( 'custom_shipping_standard_cost', $cost );
         update_option( 'custom_shipping_free_threshold', $free_threshold );
+        update_option( 'custom_shipping_delivery_time', '' !== trim( $delivery_time ) ? $delivery_time : '24/48h' );
         update_option( 'custom_shipping_promo_prestige', $promo_prestige );
         update_option( 'custom_shipping_promo_twistshake', $promo_twist );
         update_option( 'custom_shipping_footer_twistshake', $footer_twist );
+        update_option( 'custom_shipping_delivery_prestige', $delivery_prestige );
+        update_option( 'custom_shipping_delivery_twistshake', $delivery_twist );
 
         // Sincronizar automaticamente com métodos de envio do WooCommerce
         if ( class_exists( 'WC_Shipping_Zones' ) ) {
@@ -1701,26 +1740,29 @@ function custom_multidomain_render_shipping_settings_page() {
             }
         }
 
-        echo '<div class="updated notice is-dismissible" style="margin: 20px 0; padding: 12px 15px; background: #e6f4ea; border-left: 4px solid #2f855a;"><p><strong>Configurações de Portes guardadas com sucesso!</strong> Os valores e mensagens já foram sincronizados com as lojas Prestige Health e Twistshake.</p></div>';
+        echo '<div class="updated notice is-dismissible" style="margin: 20px 0; padding: 12px 15px; background: #e6f4ea; border-left: 4px solid #2f855a;"><p><strong>Configurações de Portes guardadas com sucesso!</strong> Os valores, prazos e mensagens já foram sincronizados com as lojas Prestige Health e Twistshake.</p></div>';
     }
 
     $current_cost      = custom_get_standard_shipping_cost();
     $current_threshold = custom_get_free_shipping_min_amount();
+    $delivery_time     = custom_get_shipping_delivery_time();
     $promo_prestige    = get_option( 'custom_shipping_promo_prestige', 'Portes grátis para compras superiores a {min_amount} em Portugal Continental.' );
     $promo_twist       = get_option( 'custom_shipping_promo_twistshake', 'Portes grátis em compras superiores a {min_amount} para Portugal Continental' );
     $footer_twist      = get_option( 'custom_shipping_footer_twistshake', 'Em compras superiores a {min_amount} (PT Continental)' );
+    $delivery_prestige = get_option( 'custom_shipping_delivery_prestige', 'Entregas em {delivery_time}' );
+    $delivery_twist    = get_option( 'custom_shipping_delivery_twistshake', 'Entrega em {delivery_time}' );
     ?>
     <div class="wrap" style="max-width: 900px;">
         <h1 style="display: flex; align-items: center; gap: 10px;">Gestão de Portes & Mensagens 🚚</h1>
         <p style="font-size: 14px; color: #555;">
-            Configure os valores de envio e personalize as mensagens promocionais exibidas nos cabeçalhos e rodapés de <strong>Prestige Health</strong> e <strong>Twistshake Portugal</strong>.
+            Configure os valores, o prazo de entrega e personalize as mensagens promocionais exibidas nos cabeçalhos, páginas iniciais e rodapés de <strong>Prestige Health</strong> e <strong>Twistshake Portugal</strong>.
         </p>
 
         <form method="post" action="">
             <?php wp_nonce_field( 'custom_shipping_settings_action', 'custom_shipping_nonce' ); ?>
 
             <div class="card" style="padding: 20px; border-radius: 8px; margin-top: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
-                <h2 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #005492;">Valores de Envio (Portugal Continental)</h2>
+                <h2 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #005492;">Valores e Prazo de Envio (Portugal Continental)</h2>
                 
                 <table class="form-table">
                     <tr>
@@ -1737,13 +1779,20 @@ function custom_multidomain_render_shipping_settings_page() {
                             <p class="description">Valor de encomenda a partir do qual os portes passam a ser grátis (ex: 100.00).</p>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row"><label for="shipping_delivery_time">Prazo de Entrega</label></th>
+                        <td>
+                            <input type="text" name="shipping_delivery_time" id="shipping_delivery_time" value="<?php echo esc_attr( $delivery_time ); ?>" class="regular-text" required>
+                            <p class="description">Prazo inserido automaticamente através da tag <code>{delivery_time}</code> nos dois sites (ex: 24/48h, 48/72h, 2 a 4 dias úteis).</p>
+                        </td>
+                    </tr>
                 </table>
             </div>
 
             <div class="card" style="padding: 20px; border-radius: 8px; margin-top: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
                 <h2 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; color: #005492;">Mensagens Promocionais dos Sites</h2>
                 <p class="description" style="margin-bottom: 15px;">
-                    Dica: Pode usar a tag <code>{min_amount}</code> para inserir automaticamente o valor de portes grátis (ex: 100€) e <code>{shipping_cost}</code> para o valor do frete (ex: 6€).
+                    Dica: Pode usar as tags <code>{min_amount}</code> (valor mínimo de portes grátis, ex: 100€), <code>{shipping_cost}</code> (valor do frete, ex: 6€) e <code>{delivery_time}</code> (prazo de entrega, ex: 24/48h).
                 </p>
 
                 <table class="form-table">
@@ -1766,6 +1815,20 @@ function custom_multidomain_render_shipping_settings_page() {
                         <td>
                             <input type="text" name="shipping_footer_twistshake" id="shipping_footer_twistshake" value="<?php echo esc_attr( $footer_twist ); ?>" class="large-text" required>
                             <p class="description">Subtítulo do badge "PORTES GRÁTIS" na barra de confiança do rodapé da Twistshake.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="shipping_delivery_prestige">Prazo de Entrega — Prestige Health</label></th>
+                        <td>
+                            <input type="text" name="shipping_delivery_prestige" id="shipping_delivery_prestige" value="<?php echo esc_attr( $delivery_prestige ); ?>" class="large-text" required>
+                            <p class="description">Subtítulo de "Envios Rápidos" na barra de confiança da página inicial de loja.prestigehealth.pt.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="shipping_delivery_twistshake">Prazo de Entrega — Twistshake</label></th>
+                        <td>
+                            <input type="text" name="shipping_delivery_twistshake" id="shipping_delivery_twistshake" value="<?php echo esc_attr( $delivery_twist ); ?>" class="large-text" required>
+                            <p class="description">Exibido na barra promocional do topo e no selo "ENVIO RÁPIDO" do rodapé de twistshakeportugal.pt.</p>
                         </td>
                     </tr>
                 </table>

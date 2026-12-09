@@ -375,7 +375,7 @@ td.woocommerce-orders-table__cell-order-actions a:hover::after {
 			</div>
 			<div class="ts-promo-item">
 				<span class="ts-promo-icon">📦</span>
-				<span>Entrega em 24/48h</span>
+				<span><?php echo esc_html( function_exists( 'custom_get_shipping_delivery_text' ) ? custom_get_shipping_delivery_text( 'twistshake' ) : 'Entrega em 24/48h' ); ?></span>
 			</div>
 			<div class="ts-promo-item">
 				<span class="ts-promo-icon">⭐</span>

@@ -21,7 +21,7 @@ get_header(); ?>
 					<div>
 						<div style="font-size: 24px; color: #005492; margin-bottom: 10px;">🚚</div>
 						<strong style="color: #333;">Envios Rápidos</strong><br>
-						Entregas em 24/48h
+						<?php echo esc_html( function_exists( 'custom_get_shipping_delivery_text' ) ? custom_get_shipping_delivery_text( 'prestige' ) : 'Entregas em 24/48h' ); ?>
 					</div>
 					<div>
 						<div style="font-size: 24px; color: #005492; margin-bottom: 10px;">🔒</div>
@@ -41,10 +41,13 @@ get_header(); ?>
 				<div class="col-full">
 
 					<?php
-					// Definir as categorias e subcategorias a mostrar na página principal (apenas não-Twistshake)
+					// Definir as categorias e subcategorias a mostrar na página principal
 					$home_categories = array(
+						'carrinhos-de-passeio' => 'Carrinhos',
 						'calcado' => 'Calçado',
-						'geriatria' => 'Apoio à Geriatria',
+						'alimentacao' => 'Alimentação',
+						'chupetas-e-acessorios' => 'Chupetas e Acessórios',
+						'doudous' => 'Doudous',
 						'produto-medicos-e-hospitalares' => 'Produtos Médicos'
 					);
 

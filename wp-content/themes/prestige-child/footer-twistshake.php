@@ -192,7 +192,7 @@
 				<div class="ts-badge-icon">🚚</div>
 				<div class="ts-badge-text">
 					<strong>ENVIO RÁPIDO</strong><br>
-					<span>Entrega em 24/48h</span>
+					<span><?php echo esc_html( function_exists( 'custom_get_shipping_delivery_text' ) ? custom_get_shipping_delivery_text( 'twistshake' ) : 'Entrega em 24/48h' ); ?></span>
 				</div>
 			</div>
 			<div class="ts-badge-item">
