@@ -3309,3 +3309,12 @@ function prestige_bis_translate_email_titles( $translation, $text, $domain ) {
     }
     return $translation;
 }
+
+/**
+ * Protege o ecrã WooCommerce > Configurações > Pagamentos contra opção
+ * `woocommerce_gateway_order` corrompida (evita TypeError quando unserialize devolve false).
+ */
+add_filter( 'option_woocommerce_gateway_order', 'prestige_sanitize_woocommerce_gateway_order', 1 );
+function prestige_sanitize_woocommerce_gateway_order( $value ) {
+    return is_array( $value ) ? $value : array();
+}
