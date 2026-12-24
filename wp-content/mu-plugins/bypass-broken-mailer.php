@@ -21,10 +21,8 @@ function flush_legacy_async_email_queue() {
 		return;
 	}
 
-	$log_dir = WP_CONTENT_DIR . '/uploads';
-	if ( ! is_dir( $log_dir ) ) {
-		@mkdir( $log_dir, 0755, true );
-	}
+	$private_logs = dirname( untrailingslashit( ABSPATH ) ) . '/logs';
+	$log_file     = ( is_dir( $private_logs ) && is_writable( $private_logs ) ) ? $private_logs . '/sent-emails.log' : null;
 
 	$GLOBALS['sending_async_email_now'] = true;
 
@@ -39,7 +37,9 @@ function flush_legacy_async_email_queue() {
 
 		// Skip known dead/rejected mailboxes
 		if ( stripos( $to_str, 'admin@prestigehealth.pt' ) !== false ) {
-			@file_put_contents( $log_dir . '/sent-emails.log', "[" . date('Y-m-d H:i:s') . "] Flush SKIPPED invalid address: $to_str\n", FILE_APPEND );
+			if ( $log_file ) {
+				@file_put_contents( $log_file, "[" . date('Y-m-d H:i:s') . "] Flush SKIPPED invalid address: $to_str\n", FILE_APPEND );
+			}
 			continue;
 		}
 
@@ -62,10 +62,12 @@ function flush_legacy_async_email_queue() {
 			unset( $GLOBALS['_prestige_email_domain_override'] );
 		}
 
-		if ( $sent ) {
-			@file_put_contents( $log_dir . '/sent-emails.log', "[" . date('Y-m-d H:i:s') . "] Flush SUCCESS to: $to_str (Subject: {$email['subject']})\n", FILE_APPEND );
-		} else {
-			@file_put_contents( $log_dir . '/sent-emails.log', "[" . date('Y-m-d H:i:s') . "] Flush FAILED to: $to_str (Subject: {$email['subject']})\n", FILE_APPEND );
+		if ( $log_file ) {
+			if ( $sent ) {
+				@file_put_contents( $log_file, "[" . date('Y-m-d H:i:s') . "] Flush SUCCESS to: $to_str (Subject: {$email['subject']})\n", FILE_APPEND );
+			} else {
+				@file_put_contents( $log_file, "[" . date('Y-m-d H:i:s') . "] Flush FAILED to: $to_str (Subject: {$email['subject']})\n", FILE_APPEND );
+			}
 		}
 
 		$count++;
@@ -78,7 +80,9 @@ function flush_legacy_async_email_queue() {
 
 	if ( empty( $queue ) ) {
 		delete_option( 'async_email_queue' );
-		@file_put_contents( $log_dir . '/sent-emails.log', "[" . date('Y-m-d H:i:s') . "] Legacy mail queue is now completely EMPTY and removed.\n", FILE_APPEND );
+		if ( $log_file ) {
+			@file_put_contents( $log_file, "[" . date('Y-m-d H:i:s') . "] Legacy mail queue is now completely EMPTY and removed.\n", FILE_APPEND );
+		}
 	}
 }
 

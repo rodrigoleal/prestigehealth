@@ -3030,27 +3030,39 @@ function prestige_smtp_from_name( $name ) {
 }
 
 /**
- * Registo fiável de emails enviados (sucesso e falha) em sent-emails.log
+ * Retorna caminho privado (fora da pasta pública) para sent-emails.log, evitando exposição via Nginx.
+ */
+function prestige_get_private_mail_log_path() {
+    $parent = dirname( untrailingslashit( ABSPATH ) );
+    $log_dir = $parent . '/logs';
+    if ( is_dir( $log_dir ) && is_writable( $log_dir ) ) {
+        return $log_dir . '/sent-emails.log';
+    }
+    return null;
+}
+
+/**
+ * Registo fiável de emails enviados (sucesso e falha) em pasta privada fora de public/
  */
 add_action( 'wp_mail_succeeded', 'prestige_log_mail_success' );
 function prestige_log_mail_success( $mail_data ) {
+    $log_file = prestige_get_private_mail_log_path();
+    if ( ! $log_file ) {
+        return;
+    }
     $to = is_array( $mail_data['to'] ) ? implode( ',', $mail_data['to'] ) : (string) $mail_data['to'];
     $subject = $mail_data['subject'] ?? '';
-    $log_dir = WP_CONTENT_DIR . '/uploads';
-    if ( ! is_dir( $log_dir ) ) {
-        @mkdir( $log_dir, 0755, true );
-    }
-    @file_put_contents( $log_dir . '/sent-emails.log', "[" . date('Y-m-d H:i:s') . "] Direct send SUCCESS to: $to (Subject: $subject)\n", FILE_APPEND );
+    @file_put_contents( $log_file, "[" . date('Y-m-d H:i:s') . "] Direct send SUCCESS to: $to (Subject: $subject)\n", FILE_APPEND );
 }
 
 add_action( 'wp_mail_failed', 'prestige_log_mail_failure' );
 function prestige_log_mail_failure( $wp_error ) {
-    $msg = is_wp_error( $wp_error ) ? $wp_error->get_error_message() : 'Unknown error';
-    $log_dir = WP_CONTENT_DIR . '/uploads';
-    if ( ! is_dir( $log_dir ) ) {
-        @mkdir( $log_dir, 0755, true );
+    $log_file = prestige_get_private_mail_log_path();
+    if ( ! $log_file ) {
+        return;
     }
-    @file_put_contents( $log_dir . '/sent-emails.log', "[" . date('Y-m-d H:i:s') . "] Direct send FAILED: $msg\n", FILE_APPEND );
+    $msg = is_wp_error( $wp_error ) ? $wp_error->get_error_message() : 'Unknown error';
+    @file_put_contents( $log_file, "[" . date('Y-m-d H:i:s') . "] Direct send FAILED: $msg\n", FILE_APPEND );
 }
 
 
@@ -3128,13 +3140,15 @@ function prestige_bis_record_subscriber_store( $subscriber_id, $post_data ) {
     update_post_meta( $subscriber_id, '_subscriber_source_domain', $store_domain );
     $GLOBALS['_prestige_email_domain_override'] = $store_domain;
 
-    // Log detalhado para auditoria
-    $log_dir = WP_CONTENT_DIR . '/uploads';
-    @file_put_contents(
-        $log_dir . '/sent-emails.log',
-        "[" . date('Y-m-d H:i:s') . "] Subscribed #$subscriber_id | Referer Host: " . ($ref_host ?: 'none') . " | Assigned Store: $store_domain\n",
-        FILE_APPEND
-    );
+    // Log detalhado para auditoria (apenas em diretório privado fora de public/)
+    $log_file = prestige_get_private_mail_log_path();
+    if ( $log_file ) {
+        @file_put_contents(
+            $log_file,
+            "[" . date('Y-m-d H:i:s') . "] Subscribed #$subscriber_id | Referer Host: " . ($ref_host ?: 'none') . " | Assigned Store: $store_domain\n",
+            FILE_APPEND
+        );
+    }
 }
 
 /**
@@ -3318,3 +3332,25 @@ add_filter( 'option_woocommerce_gateway_order', 'prestige_sanitize_woocommerce_g
 function prestige_sanitize_woocommerce_gateway_order( $value ) {
     return is_array( $value ) ? $value : array();
 }
+
+/**
+ * Blindagem básica de segurança:
+ * 1. Desativa XML-RPC (bloqueia força bruta via xmlrpc.php).
+ * 2. Bloqueia enumeração pública de utilizadores na REST API (/wp-json/wp/v2/users) para visitantes não autenticados.
+ */
+add_filter( 'xmlrpc_enabled', '__return_false' );
+add_filter( 'wp_headers', function( $headers ) {
+    unset( $headers['X-Pingback'] );
+    return $headers;
+} );
+if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) {
+    status_header( 403 );
+    exit( 'XML-RPC disabled.' );
+}
+add_filter( 'rest_endpoints', function( $endpoints ) {
+    if ( ! is_user_logged_in() ) {
+        unset( $endpoints['/wp/v2/users'] );
+        unset( $endpoints['/wp/v2/users/(?P<id>[\d]+)'] );
+    }
+    return $endpoints;
+} );
